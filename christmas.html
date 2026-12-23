@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>荷包蛋的圣诞奶茶 · 圣诞限定版</title>
+<style>
+  /* 页面样式：手机上也能直接玩 */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(#1d3557, #457b9d 55%, #f1faee); color: #fff; padding: 16px;
+  }
+  main { width: min(420px, 100%); text-align: center; }
+  h1 { margin: 4px 0 8px; font-size: 28px; }
+  p { margin: 6px 0 12px; line-height: 1.6; }
+  #hud { display: flex; justify-content: space-between; font-weight: 700; margin: 10px 2px; }
+  canvas {
+    width: 100%; aspect-ratio: 2 / 3; display: block; border-radius: 20px;
+    background: linear-gradient(#16324f 0 72%, #ffffff 72%); touch-action: none;
+    box-shadow: 0 12px 30px rgba(74, 52, 33, .18);
+  }
+  button {
+    border: 0; border-radius: 999px; padding: 12px 28px; margin-top: 14px;
+    background: #ff9f43; color: white; font-size: 17px; font-weight: 800; cursor: pointer;
+  }
+  button:active { transform: scale(.97); }
+  small { display: block; margin-top: 10px; opacity: .75; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🎄 荷包蛋的圣诞奶茶</h1>
+  <p>圣诞限定版！小荷包蛋戴上圣诞帽啦，左右滑动接热奶茶和礼物，躲开冰块。连着接对还有连击奖励。</p>
+  <div id="hud"><span>分数：<b id="score">0</b></span><span>连击：<b id="combo">0</b></span><span>生命：<b id="lives">❤️❤️❤️</b></span><span>时间：<b id="time">60</b>s</span></div>
+  <canvas id="game" width="420" height="630" aria-label="荷包蛋的圣诞奶茶游戏画面"></canvas>
+  <button id="start">开始游戏</button>
+  <small>🧋 +10 分　⭐ +25 分　🎁 +30 分　🧊 扣 1 颗心并清零连击<br>每连击 5 次额外 +20 分</small>
+</main>
+
+<script>
+// ===== 1. 拿到页面元素 =====
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const timeEl = document.getElementById('time');
+const comboEl = document.getElementById('combo');
+const startBtn = document.getElementById('start');
+
+// ===== 2. 游戏状态 =====
+// 想改难度，可以先改这里：时间、生命、掉落速度。
+let playing = false;
+let score = 0;
+let lives = 3;
+let timeLeft = 60;
+let lastTime = 0;
+let spawnTimer = 0;
+let items = [];
+let combo = 0;
+// 背景雪花：位置和速度先随机好，画的时候慢慢往下飘
+const snow = Array.from({length: 70}, () => ({x: Math.random()*420, y: Math.random()*630, r: 1+Math.random()*2.6, v: 18+Math.random()*36}));
+let loopId = 0; // 防止点「重新开始」时出现两个游戏循环
+const egg = { x: 210, y: 555, r: 42, targetX: 210 };
+
+// ===== 3. 操作：手指滑动、鼠标移动、键盘左右键都可以 =====
+function moveTo(clientX) {
+  const rect = canvas.getBoundingClientRect();
+  egg.targetX = (clientX - rect.left) / rect.width * canvas.width;
+}
+canvas.addEventListener('pointermove', e => moveTo(e.clientX));
+canvas.addEventListener('pointerdown', e => moveTo(e.clientX));
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') egg.targetX -= 42;
+  if (e.key === 'ArrowRight') egg.targetX += 42;
+});
+
+// ===== 4. 生成掉落物 =====
+function spawnItem() {
+  const roll = Math.random();
+  const type = roll < 0.58 ? 'tea' : (roll < 0.72 ? 'star' : (roll < 0.84 ? 'gift' : 'ice'));
+  items.push({
+    type,
+    x: 34 + Math.random() * (canvas.width - 68),
+    y: -30,
+    speed: 145 + Math.random() * 95 + (60 - timeLeft) * 1.4, // 越到后面掉得越快
+    r: 24
+  });
+}
+
+// ===== 5. 画小荷包蛋 =====
+function drawEgg() {
+  ctx.save();
+  ctx.translate(egg.x, egg.y);
+  // 蛋白
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 48, 36, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(180,130,70,.25)';
+  ctx.stroke();
+  // 蛋黄
+  ctx.fillStyle = '#ffb703';
+  ctx.beginPath();
+  ctx.arc(0, 0, 27, 0, Math.PI * 2);
+  ctx.fill();
+  // 脸
+  ctx.fillStyle = '#4a3421';
+  ctx.beginPath(); ctx.arc(-9, -3, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(9, -3, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4a3421'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 3, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  // 腮红
+  ctx.fillStyle = 'rgba(255,120,140,.55)';
+  ctx.beginPath(); ctx.ellipse(-18, 5, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(18, 5, 6, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+  // 粉白条纹围巾
+  ctx.fillStyle = '#ff8fab';
+  ctx.beginPath(); ctx.ellipse(0, 30, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  for (const sx of [-20, -7, 7, 20]) ctx.fillRect(sx - 3, 22, 6, 16);
+  ctx.fillStyle = '#ff8fab'; ctx.fillRect(16, 34, 12, 24);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(16, 44, 12, 5);
+  // 圣诞帽：红色帽身 + 白色帽檐 + 小绒球
+  ctx.fillStyle = '#e63946';
+  ctx.beginPath();
+  ctx.moveTo(-27, -18); ctx.quadraticCurveTo(-8, -58, 30, -50);
+  ctx.quadraticCurveTo(14, -34, 27, -18); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.ellipse(0, -18, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(31, -49, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawItem(item) {
+  ctx.font = '40px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(item.type === 'tea' ? '🧋' : item.type === 'star' ? '⭐' : item.type === 'gift' ? '🎁' : '🧊', item.x, item.y);
+}
+
+function drawMessage(text, subtext) {
+  ctx.fillStyle = 'rgba(255,255,255,.82)';
+  ctx.fillRect(42, 245, canvas.width - 84, 130);
+  ctx.fillStyle = '#4a3421';
+  ctx.textAlign = 'center';
+  ctx.font = '800 30px system-ui';
+  ctx.fillText(text, canvas.width / 2, 292);
+  ctx.font = '17px system-ui';
+  ctx.fillText(subtext, canvas.width / 2, 332);
+}
+
+// ===== 6. 更新分数、生命和时间显示 =====
+function renderHud() {
+  scoreEl.textContent = score;
+  livesEl.textContent = '❤️'.repeat(Math.max(0, lives)) || '💔';
+  timeEl.textContent = Math.ceil(timeLeft);
+  comboEl.textContent = combo;
+}
+
+function endGame() {
+  playing = false;
+  startBtn.textContent = '再玩一次';
+  // 记住最高分（有些浏览器本地打开文件时不让存，失败就跳过）
+  let best = score;
+  try {
+    best = Math.max(score, Number(localStorage.getItem('christmas-egg-best') || 0));
+    localStorage.setItem('christmas-egg-best', best);
+  } catch (e) {}
+  draw();
+  drawMessage('🎄 游戏结束！', `你得了 ${score} 分 · 最高 ${best} 分，圣诞快乐！`);
+}
+
+// ===== 7. 游戏主循环 =====
+function update(dt) {
+  timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; renderHud(); endGame(); return; }
+
+  // 荷包蛋平滑地追向手指位置，并限制在画面内
+  egg.targetX = Math.max(50, Math.min(canvas.width - 50, egg.targetX));
+  egg.x += (egg.targetX - egg.x) * Math.min(1, dt * 14);
+
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnItem();
+    spawnTimer = 0.72;
+  }
+
+  for (const item of items) item.y += item.speed * dt;
+  for (const flake of snow) { flake.y += flake.v * dt; if (flake.y > canvas.height) { flake.y = -4; flake.x = Math.random() * canvas.width; } }
+
+  // 碰撞检测：掉落物碰到荷包蛋就算接住
+  items = items.filter(item => {
+    const caught = Math.abs(item.x - egg.x) < 52 && Math.abs(item.y - egg.y) < 48;
+    if (caught) {
+      if (item.type === 'ice') { lives -= 1; combo = 0; }
+      else {
+        combo += 1;
+        if (item.type === 'tea') score += 10;
+        if (item.type === 'star') score += 25;
+        if (item.type === 'gift') score += 30;
+        if (combo % 5 === 0) score += 20; // 连击奖励
+      }
+      renderHud();
+      if (lives <= 0) endGame();
+      return false;
+    }
+    return item.y < canvas.height + 40;
+  });
+  renderHud();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // 圣诞树和雪花
+  ctx.font = '54px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('🎄', 42, 452); ctx.fillText('🎄', 378, 452);
+  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  for (const flake of snow) {
+    ctx.beginPath(); ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2); ctx.fill();
+  }
+  // 雪地
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(80, 642, 190, 58, 0, 0, Math.PI * 2);
+  ctx.ellipse(350, 648, 190, 64, 0, 0, Math.PI * 2);
+  ctx.fill();
+  items.forEach(drawItem);
+  drawEgg();
+}
+
+function loop(timestamp, id) {
+  if (!playing || id !== loopId) return;
+  const dt = Math.min(0.033, (timestamp - lastTime) / 1000 || 0);
+  lastTime = timestamp;
+  update(dt);
+  if (playing && id === loopId) {
+    draw();
+    requestAnimationFrame(t => loop(t, id));
+  }
+}
+
+// ===== 8. 开始 / 重新开始 =====
+startBtn.addEventListener('click', () => {
+  score = 0; lives = 3; timeLeft = 60; items = []; combo = 0;
+  egg.x = egg.targetX = canvas.width / 2;
+  playing = true;
+  startBtn.textContent = '重新开始';
+  renderHud();
+  lastTime = performance.now();
+  const id = ++loopId;
+  requestAnimationFrame(t => loop(t, id));
+});
+
+// 打开页面先画一帧，让玩家知道长什么样
+renderHud();
+draw();
+drawMessage('🎅 准备好了吗？', '点下面的按钮开始接圣诞奶茶');
+</script>
+</body>
+</html>
