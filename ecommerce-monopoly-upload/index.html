@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>电商大富翁</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#fff7ed,#ffedd5);color:#431407;min-height:100dvh;padding:12px}
+h1{font-size:20px;text-align:center;margin:6px 0 2px}
+.intro{text-align:center;color:#9a3412;font-size:13px;margin-bottom:10px}
+.stats{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+.stat{background:#fff;border-radius:12px;padding:6px 14px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.06);font-size:14px}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:480px;margin:0 auto}
+.tile{background:#fff;border-radius:10px;min-height:64px;padding:6px 4px;text-align:center;font-size:11px;line-height:1.3;box-shadow:0 1px 4px rgba(0,0,0,.05);position:relative;border:2px solid transparent}
+.tile .ic{font-size:18px;display:block}
+.tile.here{border-color:#f97316;background:#fff7ed}
+.tile .pawn{position:absolute;top:-10px;right:-4px;font-size:20px}
+.center{grid-column:2/5;grid-row:2/5;background:linear-gradient(145deg,#fb923c,#f97316);color:#fff;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;text-align:center}
+.dice{font-size:44px;line-height:1}
+button{background:#fff;color:#ea580c;border:none;border-radius:999px;padding:10px 26px;font-size:16px;font-weight:800;box-shadow:0 4px 10px rgba(0,0,0,.15)}
+button:disabled{opacity:.5}
+.msg{max-width:480px;margin:12px auto 0;background:#fff;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.6;box-shadow:0 2px 6px rgba(0,0,0,.06);min-height:52px}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.opt{background:#fff7ed;border:2px solid #fed7aa;border-radius:10px;padding:10px;text-align:left;font-size:14px;color:#431407;font-weight:600;box-shadow:none}
+.opt.right{background:#dcfce7;border-color:#22c55e}
+.opt.wrong{background:#fee2e2;border-color:#ef4444}
+.foot{text-align:center;color:#c2410c;font-size:12px;margin-top:10px}
+</style></head><body>
+<h1 id="title"></h1><div class="intro" id="intro"></div>
+<div class="stats"><div class="stat">🪙 <span id="coins">1000</span></div><div class="stat">🏁 第 <span id="lap">1</span> 圈</div><div class="stat">✅ 答对 <span id="right">0</span></div></div>
+<div class="board" id="board"></div>
+<div class="msg" id="msg">点「掷骰子」开始你的电商之旅！目标：攒到 3000 金币成为带货一哥。</div>
+<div class="foot">AI 办公室出品 · 内容设计 Gemini · 代码 伤感荷包蛋</div>
+<script>
+const DATA={
+  "title": "电商大富翁：从小白到带货一哥",
+  "intro": "摸鱼不如摸电商，翻车还是暴富？用你的脑洞制霸双十一！",
+  "tiles": [
+    {
+      "name": "起点·开店注册",
+      "type": "start",
+      "desc": "恭喜入坑电商，获得启动资金1000大洋，祝你早日暴富不秃头。"
+    },
+    {
+      "name": "选品仓",
+      "type": "quiz",
+      "desc": "选品选得好，年终少加班。来答题证明你的眼光！"
+    },
+    {
+      "name": "淘宝村",
+      "type": "shop",
+      "desc": "淘系店铺开张，直通车烧起来，店铺金币+150！"
+    },
+    {
+      "name": "直播间",
+      "type": "quiz",
+      "desc": "“家人们，把‘想要’打在公屏上！”考验主播修养的时候到了。"
+    },
+    {
+      "name": "锦鲤转盘",
+      "type": "chance",
+      "desc": "命运的齿轮开始转动，抽一张机会卡看看是欧非守恒。"
+    },
+    {
+      "name": "客服中心",
+      "type": "quiz",
+      "desc": "“亲，这边建议您亲呢。”面对奇葩买家，你会怎么回？"
+    },
+    {
+      "name": "拼夕夕农场",
+      "type": "shop",
+      "desc": "砍一刀的力量无限大，拼团成功，获得裂变流量红利！"
+    },
+    {
+      "name": "菜鸟驿站",
+      "type": "rest",
+      "desc": "快递爆仓，你被迫在驿站理货1天，休息一回合摸鱼。"
+    },
+    {
+      "name": "私域流量池",
+      "type": "quiz",
+      "desc": "社群运营不是发发广告就完事，来做个小测试。"
+    },
+    {
+      "name": "抖音小店",
+      "type": "shop",
+      "desc": "短视频带货风口正劲，短剧加持下，订单哗哗来！"
+    },
+    {
+      "name": "盲盒机",
+      "type": "chance",
+      "desc": "惊不惊喜？意不意外？抽一张机会卡定生死。"
+    },
+    {
+      "name": "数据魔方",
+      "type": "quiz",
+      "desc": "用数据说话，看你懂不懂运营指标。"
+    },
+    {
+      "name": "跨境物流仓",
+      "type": "shop",
+      "desc": "把国货卖到全世界，跨境出海，赚取美金差价！"
+    },
+    {
+      "name": "运营办公室",
+      "type": "quiz",
+      "desc": "深夜改方案，来看看你对平台规则了解多少。"
+    },
+    {
+      "name": "幸运盲盒",
+      "type": "chance",
+      "desc": "欧皇附体还是非酋泪奈何？抽卡见分晓！"
+    },
+    {
+      "name": "双十一大促",
+      "type": "rest",
+      "desc": "双十一大战终于结束，熬夜爆肝后需要疯狂补觉1天。"
+    }
+  ],
+  "questions": [
+    {
+      "q": "在淘宝开店，发布宝贝时哪个属性通常最吸引消费者注意？",
+      "options": ["商品主图和价格", "店铺营业执照编号", "仓库管理员姓名", "快递包装盒颜色"],
+      "answer": 0,
+      "explain": "颜值即正义，主图和价格是吸引买家点击的第一门面。"
+    },
+    {
+      "q": "电商运营中，ROI（投资回报率）的计算公式通常是？",
+      "options": ["总利润/总成本", "销售额/广告投入", "粉丝数/点赞数", "退货率/发货率"],
+      "answer": 1,
+      "explain": "ROI=销售额/广告投入，老板最看重的赚钱效率指标。"
+    },
+    {
+      "q": "买家收到衣服后觉得不好看申请退货，作为客服应优先做什么？",
+      "options": ["直接拉黑买家", "核对是否在七天无理由退换货期限内", "嘲笑买家眼光差", "报警处理"],
+      "answer": 1,
+      "explain": "遵守平台规则，七天无理由是基础。"
+    },
+    {
+      "q": "直播带货时，主播常说的“SKU”指的是什么？",
+      "options": ["库存量单位（商品属性组合）", "直播间网络速度", "优惠券代码", "粉丝等级"],
+      "answer": 0,
+      "explain": "SKU就是具体到颜色、尺码的商品最小库存单位。"
+    },
+    {
+      "q": "直通车推广（PPC）的核心收费模式通常是按什么计费？",
+      "options": ["按点击付费（CPC）", "按展示计费（CPM）", "按成交全额抽成", "包年固定收费"],
+      "answer": 0,
+      "explain": "直通车主要是按每次点击扣费的哦。"
+    },
+    {
+      "q": "小红书平台做种草营销，最核心的变现转化方式之一是？",
+      "options": ["图文/视频挂载商品链接", "在线发扑克牌", "长篇学术论文", "纯文字聊天"],
+      "answer": 0,
+      "explain": "小红书主打内容种草，边看边买是标准闭环。"
+    },
+    {
+      "q": "网店宝贝详情页的设计，通常遵循的逻辑顺序是？",
+      "options": ["痛点吸引-卖点展示-实力背书-限时促销", "随便乱堆图片", "先放售后地址", "只放一张大图"],
+      "answer": 0,
+      "explain": "好的详情页就像讲故事，一步步引导买家下单。"
+    },
+    {
+      "q": "店铺出现大量“DSR”评分下降，DSR主要考核哪几个维度？",
+      "options": ["描述、服务、物流", "身高、体重、三围", "年龄、学历、星座", "网速、电费、房租"],
+      "answer": 0,
+      "explain": "宝贝描述相符、卖家服务态度、物流服务质量是DSR铁三角。"
+    },
+    {
+      "q": "私域流量运营中，最常用的阵地之一是？",
+      "options": ["微信个人号与社群", "火车站广告牌", "电视午夜购物频道", "漂流瓶"],
+      "answer": 0,
+      "explain": "加微信建社群，把客户圈在自己手里反复触达。"
+    },
+    {
+      "q": "跨境电商中，FBA（Fulfillment by Amazon）服务指的是？",
+      "options": ["亚马逊官方仓储物流配送服务", "亚马逊免费送飞机", "海外农场代购", "亚马逊大促销"],
+      "answer": 0,
+      "explain": "FBA就是把货发到亚马逊仓库，由平台帮发货。"
+    },
+    {
+      "q": "数据分析中，“客单价”的正确理解是？",
+      "options": ["每个顾客平均消费的金额", "店铺每月的总房租", "快递箱的单价", "每个员工的工资"],
+      "answer": 0,
+      "explain": "客单价 = 总销售额 / 总成交顾客数。"
+    },
+    {
+      "q": "电商大促（如双11）前夕，运营团队最不需要做的是？",
+      "options": ["提前放假一个月旅游", "压测服务器和准备库存", "设置优惠券和跨店满减", "培训客服话术"],
+      "answer": 0,
+      "explain": "大促前夕全员爆肝，放假旅游怕不是想被老板开除哦。"
+    }
+  ],
+  "chances": [
+    "网店大爆单！买家疯狂涌入，获得 +300金币",
+    "直播间遭遇职业打假人，破财消灾，扣除 -200金币",
+    "获得平台‘新星主播’流量扶持，奖励 +250金币",
+    "仓库发错货，赔偿运费并补偿买家，损失 -150金币",
+    "社群裂变成功，粉丝疯狂拉新，喜提 +200金币",
+    "直通车关键词选错，烧光预算还没转化，心疼 -100金币",
+    "产品质量过硬被大V无偿种草，直接起飞 +300金币",
+    "遭遇恶意差评，找水军公关花了一笔冤枉钱，扣除 -50金币"
+  ]
+}
+;
+const ICON={start:"🏪",quiz:"❓",chance:"🎴",shop:"🛒",rest:"☕"};
+// 16格环形坐标（5x5外圈）
+const POS=[[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1]];
+let pos=0,coins=1000,lap=1,right=0,busy=false,usedQ=[];
+const $=id=>document.getElementById(id);
+$("title").textContent="🎲 "+DATA.title;$("intro").textContent=DATA.intro;
+const board=$("board");
+DATA.tiles.forEach((t,i)=>{const d=document.createElement("div");d.className="tile";d.id="t"+i;
+ d.style.gridColumn=POS[i][0]+1;d.style.gridRow=POS[i][1]+1;
+ d.innerHTML='<span class="ic">'+ICON[t.type]+'</span>'+t.name;board.appendChild(d);});
+const center=document.createElement("div");center.className="center";
+center.innerHTML='<div class="dice" id="dice">🎲</div><button id="roll">掷骰子</button>';
+board.appendChild(center);
+function render(){$("coins").textContent=coins;$("lap").textContent=lap;$("right").textContent=right;
+ DATA.tiles.forEach((t,i)=>{const el=$("t"+i);el.classList.toggle("here",i===pos);
+  const old=el.querySelector(".pawn");if(old)old.remove();
+  if(i===pos){const p=document.createElement("span");p.className="pawn";p.textContent="🍳";el.appendChild(p);}});}
+function say(html){$("msg").innerHTML=html;}
+function checkWin(){if(coins>=3000){say("🏆 <b>恭喜董事长！</b>金币达到 "+coins+"，成功晋升带货一哥！点骰子可以继续玩，或者刷新重开。");}}
+$("roll").onclick=async()=>{
+ if(busy)return;busy=true;$("roll").disabled=true;
+ const steps=1+Math.floor(Math.random()*6);
+ const faces=["⚀","⚁","⚂","⚃","⚄","⚅"];
+ for(let k=0;k<8;k++){$("dice").textContent=faces[Math.floor(Math.random()*6)];await new Promise(r=>setTimeout(r,70));}
+ $("dice").textContent=faces[steps-1];
+ say("掷出了 <b>"+steps+"</b> 点，前进中…");
+ for(let s=0;s<steps;s++){await new Promise(r=>setTimeout(r,260));pos=(pos+1)%16;
+  if(pos===0){lap++;coins+=200;say("🏁 经过起点，平台补贴 +200 金币！");}render();}
+ const tile=DATA.tiles[pos];
+ await new Promise(r=>setTimeout(r,350));
+ if(tile.type==="quiz")return quiz(tile);
+ if(tile.type==="chance"){const c=DATA.chances[Math.floor(Math.random()*DATA.chances.length)];
+  const m=c.match(/([+-]\d+)/);if(m)coins+=parseInt(m[1]);
+  say("🎴 <b>"+tile.name+"</b>："+c);finish();}
+ else if(tile.type==="shop"){const gain=50+Math.floor(Math.random()*5)*50;coins+=gain;
+  say("🛒 <b>"+tile.name+"</b>："+tile.desc+"<br>今日营业额到账 <b>+"+gain+" 金币</b>！");finish();}
+ else if(tile.type==="rest"){say("☕ <b>"+tile.name+"</b>："+tile.desc);finish();}
+ else{say("🏪 <b>"+tile.name+"</b>："+tile.desc);finish();}
+};
+function finish(){render();checkWin();busy=false;$("roll").disabled=false;}
+function quiz(tile){
+ if(usedQ.length>=DATA.questions.length)usedQ=[];
+ let qi;do{qi=Math.floor(Math.random()*DATA.questions.length);}while(usedQ.includes(qi));
+ usedQ.push(qi);const q=DATA.questions[qi];
+ say("❓ <b>"+tile.name+"</b>："+tile.desc+"<br><br><b>"+q.q+"</b><div class='opts'>"+
+  q.options.map((o,i)=>"<button class='opt' data-i='"+i+"'>"+String.fromCharCode(65+i)+". "+o+"</button>").join("")+"</div>");
+ document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.i,ok=i===q.answer;
+  document.querySelectorAll(".opt").forEach(x=>{x.disabled=true;
+   if(+x.dataset.i===q.answer)x.classList.add("right");});
+  if(!ok)b.classList.add("wrong");
+  if(ok){right++;coins+=150;}else{coins=Math.max(0,coins-50);}
+  setTimeout(()=>{say((ok?"✅ <b>答对了！+150 金币</b>":"❌ <b>答错了，-50 金币</b>")+"<br>"+q.explain);finish();},900);
+ });
+}
+render();
+</script></body></html>
