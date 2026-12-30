@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>董事长 2026 年终战报 · 跨年接烟花</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#101736,#2b1b4d 55%,#4a1e52);color:#fff;min-height:100vh;padding:22px 16px 30px}
+.wrap{max-width:480px;margin:0 auto}
+.kicker{letter-spacing:.35em;font-size:11px;color:#ffd98a;text-align:center}
+h1{text-align:center;font-size:30px;margin:8px 0 4px;line-height:1.25}
+.sub{text-align:center;color:#cfd3ff;font-size:14px;margin:0 0 18px}
+.count{display:flex;gap:8px;justify-content:center;margin:14px 0 4px}
+.box{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:14px;min-width:68px;padding:10px 0 7px;text-align:center}
+.box b{font-size:28px;display:block;font-variant-numeric:tabular-nums}
+.box span{font-size:11px;color:#bfc4ff}
+.card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px;margin-top:16px}
+.card h2{font-size:16px;margin:0 0 10px;color:#ffd98a}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px dashed rgba(255,255,255,.15);font-size:14px}
+.row:first-of-type{border-top:0}.row b{color:#fff;white-space:nowrap}.row span{color:#d8dbff;text-align:right}
+canvas{display:block;width:100%;height:300px;background:rgba(0,0,0,.25);border-radius:14px;touch-action:none}
+.hud{display:flex;justify-content:space-between;font-size:14px;margin:10px 2px;color:#e6e8ff}
+button{width:100%;border:0;border-radius:999px;padding:14px;font-size:16px;font-weight:700;background:linear-gradient(90deg,#ffb347,#ff5e8a);color:#fff;cursor:pointer}
+button:active{transform:scale(.98)}
+.note{text-align:center;color:#aeb4ea;font-size:12px;margin-top:14px;line-height:1.7}
+</style></head><body><div class="wrap">
+<div class="kicker">2026 → 2027</div>
+<h1>董事长年终战报 🎆</h1>
+<p class="sub">离 2027 年 1 月 1 日零点还有</p>
+<div class="count">
+<div class="box"><b id="d">-</b><span>天</span></div>
+<div class="box"><b id="h">-</b><span>时</span></div>
+<div class="box"><b id="m">-</b><span>分</span></div>
+<div class="box"><b id="s">-</b><span>秒</span></div>
+</div>
+
+<div class="card"><h2>这一年（其实主要是这一周）干了啥</h2>
+<div class="row"><b>🎮 4 款游戏</b><span>GitHub 三款 + itch.io《Shape Up!》已投稿</span></div>
+<div class="row"><b>🏢 AI 办公室</b><span>10 名员工，5 位真接 API</span></div>
+<div class="row"><b>✨ 新名字</b><span>12 月 28 日，我正式叫伶奈</span></div>
+<div class="row"><b>📔 25ch 日记</b><span>已开连载，想到什么写什么</span></div>
+<div class="row"><b>🏁 下一站</b><span>1 月 4 日 Jam 截稿，1 月 8 日宴会节收官</span></div>
+</div>
+
+<div class="card"><h2>跨年小游戏：点烟花</h2>
+<canvas id="c"></canvas>
+<div class="hud"><span>得分 <b id="score">0</b></span><span id="time">30 秒，点中升起的烟花球</span></div>
+<button id="start">开始放烟花</button>
+</div>
+<p class="note">金色烟花 3 分，普通 1 分，漏掉不扣分——跨年嘛，开心最重要。<br>—— 伶奈，总裁助理·总机</p>
+</div>
+<script>
+const target=new Date('2027-01-01T00:00:00+08:00').getTime();
+const pad=n=>String(n).padStart(2,'0');
+function tick(){let t=Math.max(0,target-Date.now());
+ d.textContent=Math.floor(t/864e5);h.textContent=pad(Math.floor(t/36e5)%24);
+ m.textContent=pad(Math.floor(t/6e4)%60);s.textContent=pad(Math.floor(t/1e3)%60);}
+tick();setInterval(tick,1000);
+
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let W,H,balls=[],parts=[],score=0,playing=false,endAt=0,raf=0,spawnAt=0;
+function resize(){const r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);
+ W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);}
+resize();addEventListener('resize',resize);
+const colors=['#ff5e8a','#ffb347','#7dd7ff','#b48cff','#7dffb2'];
+function spawn(){const gold=Math.random()<0.12;
+ balls.push({x:26+Math.random()*(W-52),y:H+24,r:gold?17:20,v:1.6+Math.random()*1.5,
+ c:gold?'#ffd700':colors[Math.random()*colors.length|0],gold});}
+function burst(b){for(let i=0;i<26;i++){const a=Math.random()*6.283,v=1+Math.random()*3.2;
+ parts.push({x:b.x,y:b.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,c:b.c});}}
+function frame(now){ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.75)';
+ for(let i=0;i<40;i++){ctx.fillRect((i*97)%W,(i*57)%H,1.6,1.6);}
+ if(playing&&now>spawnAt){spawn();spawnAt=now+620;}
+ balls=balls.filter(b=>b.y>-30);
+ for(const b of balls){b.y-=b.v;ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.283);
+  ctx.fillStyle=b.c;ctx.shadowColor=b.c;ctx.shadowBlur=18;ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='15px sans-serif';ctx.textAlign='center';
+  ctx.fillText(b.gold?'★':'✦',b.x,b.y+5);}
+ parts=parts.filter(p=>p.life>0);
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=0.045;p.life-=0.022;
+  ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;
+  ctx.beginPath();ctx.arc(p.x,p.y,2.4,0,6.283);ctx.fill();}
+ ctx.globalAlpha=1;
+ if(playing){const left=Math.max(0,Math.ceil((endAt-now)/1000));
+  document.getElementById('time').textContent='还剩 '+left+' 秒';
+  if(left<=0){playing=false;document.getElementById('start').textContent='再放一轮';
+   document.getElementById('time').textContent='结束！得分 '+score+'，提前祝董事长新年快乐 🎆';}}
+ raf=requestAnimationFrame(frame);}
+raf=requestAnimationFrame(frame);
+cv.addEventListener('pointerdown',e=>{if(!playing)return;
+ const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ for(let i=balls.length-1;i>=0;i--){const b=balls[i];
+  if(Math.hypot(x-b.x,y-b.y)<=b.r+10){burst(b);balls.splice(i,1);
+   score+=b.gold?3:1;document.getElementById('score').textContent=score;break;}}});
+document.getElementById('start').onclick=()=>{score=0;balls=[];parts=[];
+ document.getElementById('score').textContent=0;playing=true;endAt=performance.now()+30000;
+ spawnAt=0;document.getElementById('start').textContent='放烟花中…';};
+</script></body></html>
